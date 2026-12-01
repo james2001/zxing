@@ -1,7 +1,7 @@
 PHP QR code reader (ZXing)
 ==========================
 
-[![CI](https://github.com/james2001/zxing/actions/workflows/ci.yml/badge.svg?branch=1.x)](https://github.com/james2001/zxing/actions/workflows/ci.yml)
+[![CI](https://github.com/james2001/zxing/actions/workflows/ci.yml/badge.svg?branch=2.x)](https://github.com/james2001/zxing/actions/workflows/ci.yml)
 
 Read QR codes and barcodes from PHP by calling [ZXing](https://github.com/zxing/zxing/),
 the Java barcode reader. The ZXing JAR files are bundled with the package: you only
@@ -10,13 +10,13 @@ need a `java` executable in the `PATH`.
 Versions
 --------
 
-| Version | Branch | PHP          | Bundled ZXing             | Java |
-|---------|--------|--------------|---------------------------|------|
-| 2.x     | `2.x`  | 8.1 or later | 3.5 (core, javase, jcommander) | 8 or later |
-| 1.x     | `1.x`  | 5.4 to 8.x   | 2.3 (core, javase)        | 6 or later |
+| Version | Branch | PHP          | Bundled ZXing                  | Java       |
+|---------|--------|--------------|--------------------------------|------------|
+| 2.x     | `2.x`  | 8.1 or later | 3.5.4 (core, javase, jcommander) | 8 or later |
+| 1.x     | `1.x`  | 5.4 to 8.x   | 2.3 (core, javase)             | 6 or later |
 
-Composer picks the right version for your PHP version. This branch is 1.x: it
-only receives bug and security fixes.
+Composer picks the right version for your PHP version. 1.x only receives bug and
+security fixes.
 
 For Symfony, see [james2001/zxing-bundle](https://github.com/james2001/zxingbundle).
 
@@ -42,6 +42,9 @@ $value = $zxing->findFirst('/path/to/image.jpg');
 $values = $zxing->findMulti('/path/to/image.jpg');
 ```
 
+`findFirst()` and `findMulti()` return `false` when no code is found, and also
+when Java cannot be run: check that `java` is in the `PATH` of your PHP process.
+
 ### Prefix (key)
 
 When a key is given, only the codes that contain it are returned, and the key is
@@ -56,16 +59,43 @@ $zxing->findFirst('/path/to/scan.jpg');
 ### ZXing options
 
 The second constructor argument (or `setOptions()`) holds extra options for the
-ZXing command line runner, for example `--try_harder` or
-`--possibleFormats=QR_CODE`. `--multi` is always passed.
+ZXing command line runner, as a string split on whitespace or as a list of
+arguments. `--multi` is always passed.
 
-**Security:** the options are appended as-is to the `java` command line. Never
-build them from user input. The image path, on the other hand, is escaped.
+```php
+$zxing = new Zxing('', '--try_harder --possible_formats QR_CODE');
+// same as
+$zxing = new Zxing('', ['--try_harder', '--possible_formats', 'QR_CODE']);
+```
+
+Available options: `--try_harder`, `--pure_barcode`, `--products_only`,
+`--possible_formats FORMAT[ FORMAT...]`, `--crop LEFT TOP WIDTH HEIGHT`, `--brief`,
+`--raw`, `--recursive`, `--dump_results`, `--dump_black_point`.
+
+Java is started without a shell, so neither the image path nor the options can
+inject a command.
 
 ### Custom ZXing build
 
 The third constructor argument (or `setLibBinPath()`) is the directory that
-contains `core.jar` and `javase.jar`. It defaults to the bundled `bin_lib/`.
+contains `javase.jar`, `core.jar` and `jcommander.jar` (ZXing 3.x). It defaults to
+the bundled `bin_lib/`.
+
+Upgrade from 1.x
+----------------
+
+- PHP 8.1 or later and Java 8 or later are required.
+- The code uses strict types: the constructor and the setters only accept strings
+  (and arrays for the options). Passing `null`, for instance, throws a `TypeError`.
+- The bundled ZXing is now 3.5.4. Its command line runner changed some options:
+  - `--possibleFormats=QR_CODE` becomes `--possible_formats QR_CODE`;
+  - `--crop=0,0,100,100` becomes `--crop 0 0 100 100`.
+
+  An unknown option makes ZXing fail, and `find()` returns `false`.
+- Java is no longer started through a shell. The options string is split on
+  whitespace: shell quoting is not interpreted any more. Pass an array if an
+  argument contains spaces.
+- A custom lib bin path must contain ZXing 3.x jars, including `jcommander.jar`.
 
 Tests
 -----
@@ -80,5 +110,5 @@ vendor/bin/phpunit
 License
 -------
 
-MIT, see [LICENSE](LICENSE). The bundled ZXing JAR files are distributed under the
-Apache License 2.0, see [bin_lib/NOTICE.md](bin_lib/NOTICE.md).
+MIT, see [LICENSE](LICENSE). The bundled ZXing and JCommander JAR files are
+distributed under the Apache License 2.0, see [bin_lib/NOTICE.md](bin_lib/NOTICE.md).

@@ -1,97 +1,149 @@
 <?php
 
+declare(strict_types=1);
+
 namespace James2001\Test;
 
 use James2001\Zxing;
 use PHPUnit\Framework\TestCase;
 
 /**
- * These tests need a "java" executable in the PATH.
- *
- * No setUp() on purpose: its signature differs between PHPUnit versions,
- * and this branch is tested from PHPUnit 4.8 (PHP 5.4) to PHPUnit 12.
+ * These tests need a "java" executable (Java 8 or later) in the PATH.
  */
 class ZxingTest extends TestCase
 {
-    private function getImagePath()
+    private Zxing $zxing;
+
+    /**
+     * @var list<string>
+     */
+    private array $tempFiles = [];
+
+    protected function setUp(): void
     {
-        return __DIR__.DIRECTORY_SEPARATOR.'test.jpg';
+        $this->zxing = new Zxing('test;');
     }
 
-    public function testConstruct()
+    protected function tearDown(): void
+    {
+        foreach (array_reverse($this->tempFiles) as $path) {
+            is_dir($path) ? rmdir($path) : @unlink($path);
+        }
+    }
+
+    private function getImagePath(): string
+    {
+        return __DIR__.\DIRECTORY_SEPARATOR.'test.jpg';
+    }
+
+    public function testConstruct(): void
     {
         $zxing = new Zxing();
-        $this->assertInstanceOf('James2001\Zxing', $zxing);
         $this->assertSame('', $zxing->getKey());
         $this->assertSame('', $zxing->getOptions());
+        $this->assertFileExists($zxing->getLibBinPath().\DIRECTORY_SEPARATOR.'core.jar');
+        $this->assertFileExists($zxing->getLibBinPath().\DIRECTORY_SEPARATOR.'javase.jar');
+        $this->assertFileExists($zxing->getLibBinPath().\DIRECTORY_SEPARATOR.'jcommander.jar');
     }
 
-    public function testFindFirstCode()
+    public function testFindFirstCode(): void
     {
-        $zxing = new Zxing('test;');
-        $this->assertEquals('my_first_info', $zxing->findFirst($this->getImagePath()));
-        $zxing->setKey('test');
-        $this->assertEquals(';my_first_info', $zxing->findFirst($this->getImagePath()));
-        $zxing->setKey('');
-        $this->assertEquals('test;my_first_info', $zxing->findFirst($this->getImagePath()));
+        $this->assertSame('my_first_info', $this->zxing->findFirst($this->getImagePath()));
+        $this->zxing->setKey('test');
+        $this->assertSame(';my_first_info', $this->zxing->findFirst($this->getImagePath()));
+        $this->zxing->setKey('');
+        $this->assertSame('test;my_first_info', $this->zxing->findFirst($this->getImagePath()));
     }
 
-    public function testFindMultiCode()
+    public function testFindMultiCode(): void
     {
-        $zxing = new Zxing('test;');
-        $this->assertEquals(
-            array('my_first_info', 'my_second_info', 'my_third_info'),
-            $zxing->findMulti($this->getImagePath())
+        $this->assertSame(
+            ['my_first_info', 'my_second_info', 'my_third_info'],
+            $this->zxing->findMulti($this->getImagePath())
         );
 
-        $zxing->setKey('test');
-        $this->assertEquals(
-            array(';my_first_info', ';my_second_info', ';my_third_info'),
-            $zxing->findMulti($this->getImagePath())
+        $this->zxing->setKey('test');
+        $this->assertSame(
+            [';my_first_info', ';my_second_info', ';my_third_info'],
+            $this->zxing->findMulti($this->getImagePath())
         );
 
-        $zxing->setKey('');
-        $this->assertEquals(
-            array('test;my_first_info', 'test;my_second_info', 'test;my_third_info'),
-            $zxing->findMulti($this->getImagePath())
+        $this->zxing->setKey('');
+        $this->assertSame(
+            ['test;my_first_info', 'test;my_second_info', 'test;my_third_info'],
+            $this->zxing->findMulti($this->getImagePath())
         );
     }
 
-    public function testUnknownKeyReturnsFalse()
+    public function testUnknownKeyReturnsFalse(): void
     {
-        $zxing = new Zxing('unknown-prefix');
-        $this->assertFalse($zxing->findFirst($this->getImagePath()));
-        $this->assertFalse($zxing->findMulti($this->getImagePath()));
+        $this->zxing->setKey('unknown-prefix');
+        $this->assertFalse($this->zxing->findFirst($this->getImagePath()));
+        $this->assertFalse($this->zxing->findMulti($this->getImagePath()));
     }
 
-    public function testPathWithSpaces()
+    public function testOptionsAsStringOrArray(): void
     {
-        $dir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'zxing test '.uniqid();
+        $expected = ['my_first_info', 'my_second_info', 'my_third_info'];
+
+        $this->zxing->setOptions('  --try_harder   --possible_formats QR_CODE ');
+        $this->assertSame($expected, $this->zxing->findMulti($this->getImagePath()));
+
+        $this->zxing->setOptions(['--try_harder', '--possible_formats', 'QR_CODE']);
+        $this->assertSame($expected, $this->zxing->findMulti($this->getImagePath()));
+
+        // Options taking several values must not swallow the image path.
+        $this->zxing->setOptions(['--possible_formats', 'QR_CODE', 'DATA_MATRIX']);
+        $this->assertSame($expected, $this->zxing->findMulti($this->getImagePath()));
+
+        // Only the codes of the requested format are returned.
+        $this->zxing->setOptions(['--possible_formats', 'EAN_13']);
+        $this->assertFalse($this->zxing->findMulti($this->getImagePath()));
+    }
+
+    public function testPathWithSpacesAndShellCharacters(): void
+    {
+        $dir = sys_get_temp_dir().\DIRECTORY_SEPARATOR.'zxing test '.uniqid();
         mkdir($dir);
-        $image = $dir.DIRECTORY_SEPARATOR.'my image.jpg';
+        $this->tempFiles[] = $dir;
+        $image = $dir.\DIRECTORY_SEPARATOR.'my $(image) & "co"; \'1\'.jpg';
         copy($this->getImagePath(), $image);
+        $this->tempFiles[] = $image;
 
-        $zxing = new Zxing('test;');
-        $result = $zxing->findFirst($image);
-
-        unlink($image);
-        rmdir($dir);
-
-        $this->assertEquals('my_first_info', $result);
+        $this->assertSame('my_first_info', $this->zxing->findFirst($image));
     }
 
-    public function testImagePathIsNotInterpretedByTheShell()
+    public function testImagePathIsNotInterpretedByAShell(): void
     {
-        if (DIRECTORY_SEPARATOR === '\\') {
-            $this->markTestSkipped('POSIX shell only.');
+        $marker = sys_get_temp_dir().\DIRECTORY_SEPARATOR.'zxing_injection_'.uniqid();
+        $this->tempFiles[] = $marker;
+
+        $this->assertFalse($this->zxing->findFirst($this->getImagePath().'; touch '.$marker.' #'));
+        $this->assertFalse($this->zxing->findFirst('$(touch '.$marker.')'));
+        $this->assertFileDoesNotExist($marker);
+    }
+
+    public function testImagePathIsNotReadAsAnOption(): void
+    {
+        // Without the "--" separator, ZXing would read this file name as an option.
+        $dir = sys_get_temp_dir().\DIRECTORY_SEPARATOR.'zxing_'.uniqid();
+        mkdir($dir);
+        $this->tempFiles[] = $dir;
+        copy($this->getImagePath(), $dir.\DIRECTORY_SEPARATOR.'--try_harder');
+        $this->tempFiles[] = $dir.\DIRECTORY_SEPARATOR.'--try_harder';
+
+        $cwd = getcwd();
+        chdir($dir);
+        try {
+            $this->assertSame('my_first_info', $this->zxing->findFirst('--try_harder'));
+        } finally {
+            chdir($cwd);
         }
+    }
 
-        $marker = sys_get_temp_dir().DIRECTORY_SEPARATOR.'zxing_injection_'.uniqid();
-        $zxing = new Zxing();
-
-        $this->assertFalse($zxing->findFirst($this->getImagePath().'; touch '.$marker.' #'));
-        $this->assertFalse($zxing->findFirst('$(touch '.$marker.')'));
-        // assertFileNotExists() was renamed in PHPUnit 9, hence file_exists().
-        $this->assertFalse(file_exists($marker), 'The shell executed the injected command.');
+    public function testWrongLibBinPathReturnsFalse(): void
+    {
+        $zxing = new Zxing('', '', sys_get_temp_dir().\DIRECTORY_SEPARATOR.'no-zxing-here');
+        $this->assertFalse($zxing->findFirst($this->getImagePath()));
     }
 }
