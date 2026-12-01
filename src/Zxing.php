@@ -71,6 +71,9 @@ class Zxing
      *
      * ex: --try_harder --multi
      *
+     * The options are appended as-is to the java command line: never build them
+     * from user input (the image path, on the other hand, is escaped).
+     *
      * @param string $options
      */
     public function setOptions($options)
@@ -99,16 +102,18 @@ class Zxing
     /**
      * Find all or one only Qrcode(s) stared with key.
      *
-     * @param $image_path the path of the image to be scanned for qrCode
-     * @param $firstOnly only return the first qrcode
+     * @param string $image_path the path of the image to be scanned for qrCode
+     * @param bool   $firstOnly  only return the first qrcode
      *
-     * @return mixed
+     * @return string|string[]|false false when no matching code is found
      */
     public function find($image_path, $firstOnly = false)
     {
-        $cmd = 'java -cp '.$this->libBinPath.DIRECTORY_SEPARATOR.'javase.jar';
-        $cmd .= $this->javaSeparator.$this->libBinPath.DIRECTORY_SEPARATOR;
-        $cmd .= 'core.jar com.google.zxing.client.j2se.CommandLineRunner '.$image_path;
+        $classPath = $this->libBinPath.DIRECTORY_SEPARATOR.'javase.jar';
+        $classPath .= $this->javaSeparator.$this->libBinPath.DIRECTORY_SEPARATOR.'core.jar';
+
+        $cmd = 'java -cp '.escapeshellarg($classPath);
+        $cmd .= ' com.google.zxing.client.j2se.CommandLineRunner '.escapeshellarg($image_path);
         $cmd .= ' --multi '.$this->options;
         $output = [];
         exec($cmd, $output, $return_var);
@@ -117,6 +122,9 @@ class Zxing
         if (($return_var === 0) && is_array($output)) {
             while (($parsedIndex = array_search('Parsed result:', $output)) !== false) {
                 $qrValueIndex = $parsedIndex + 1;
+                if (!isset($output[$qrValueIndex])) {
+                    break;
+                }
                 $qrValue = $output[$qrValueIndex];
 
                 if (empty($this->key) || (strpos($qrValue, $this->key) !== false)) {
@@ -138,9 +146,9 @@ class Zxing
     /**
      * Find the first Qrcode stared with key.
      *
-     * @param $image_path
+     * @param string $image_path
      *
-     * @return string
+     * @return string|false
      */
     public function findFirst($image_path)
     {
@@ -152,9 +160,9 @@ class Zxing
      *
      * @author halfred
      *
-     * @param $image_path
+     * @param string $image_path
      *
-     * @return array
+     * @return string[]|false
      */
     public function findMulti($image_path)
     {
