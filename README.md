@@ -1,46 +1,84 @@
-[![SensioLabsInsight](https://insight.sensiolabs.com/projects/f49ca80c-455f-43e8-87cd-8a248dd7ba30/mini.png)](https://insight.sensiolabs.com/projects/f49ca80c-455f-43e8-87cd-8a248dd7ba30) [![Code Climate](https://codeclimate.com/github/james2001/zxing/badges/gpa.svg)](https://codeclimate.com/github/james2001/zxing) [![Build Status](https://travis-ci.org/james2001/zxing.svg?branch=master)](https://travis-ci.org/james2001/zxing)
+PHP QR code reader (ZXing)
+==========================
 
-PHP QRcode reader (zxing)
-=========================
+[![CI](https://github.com/james2001/zxing/actions/workflows/ci.yml/badge.svg?branch=1.x)](https://github.com/james2001/zxing/actions/workflows/ci.yml)
 
-Call [zxing](https://github.com/zxing/zxing/) (code barre reader) in php
+Read QR codes and barcodes from PHP by calling [ZXing](https://github.com/zxing/zxing/),
+the Java barcode reader. The ZXing JAR files are bundled with the package: you only
+need a `java` executable in the `PATH`.
 
-Requirement
------------
+Versions
+--------
 
-This library package requires PHP 5.3 or later and java.
+| Version | Branch | PHP          | Bundled ZXing             | Java |
+|---------|--------|--------------|---------------------------|------|
+| 2.x     | `2.x`  | 8.1 or later | 3.5 (core, javase, jcommander) | 8 or later |
+| 1.x     | `1.x`  | 5.4 to 8.x   | 2.3 (core, javase)        | 6 or later |
 
-If you want to use it very easily, you should consider installing [composer](http://getcomposer.org) on your system.
-It is not mandatory though.
+Composer picks the right version for your PHP version. This branch is 1.x: it
+only receives bug and security fixes.
 
-Setup
------
+For Symfony, see [james2001/zxing-bundle](https://github.com/james2001/zxingbundle).
 
-- With composer *(recommended)*
-
-Add the following line to the `composer.json` of your project and launch composer install command
-
-```json
-{
-    "require": {
-        "james001/zxing": "~1.0"
-    }
-}
-```
-
-Launch install from your project root with:
+Installation
+------------
 
 ```shell
-composer install --no-dev --prefer-dist
+composer require james2001/zxing
 ```
+
+Usage
+-----
+
+```php
+use James2001\Zxing;
+
+$zxing = new Zxing();
+
+// First code found in the image, or false
+$value = $zxing->findFirst('/path/to/image.jpg');
+
+// All the codes found in the image, or false
+$values = $zxing->findMulti('/path/to/image.jpg');
+```
+
+### Prefix (key)
+
+When a key is given, only the codes that contain it are returned, and the key is
+removed from the returned value:
+
+```php
+$zxing = new Zxing('invoice;');
+// QR code "invoice;F2014-001" => "F2014-001"
+$zxing->findFirst('/path/to/scan.jpg');
+```
+
+### ZXing options
+
+The second constructor argument (or `setOptions()`) holds extra options for the
+ZXing command line runner, for example `--try_harder` or
+`--possibleFormats=QR_CODE`. `--multi` is always passed.
+
+**Security:** the options are appended as-is to the `java` command line. Never
+build them from user input. The image path, on the other hand, is escaped.
+
+### Custom ZXing build
+
+The third constructor argument (or `setLibBinPath()`) is the directory that
+contains `core.jar` and `javase.jar`. It defaults to the bundled `bin_lib/`.
 
 Tests
 -----
 
-This library is fully unit tested, and uses [PHPUnit](https://phpunit.de/getting-started.html) to launch the tests.
+The test suite needs Java:
 
-Once you installed the dev dependencies, launch the test suite with the following command:
-    
 ```shell
-./vendor/bin/phpunit tests
+composer install
+vendor/bin/phpunit
 ```
+
+License
+-------
+
+MIT, see [LICENSE](LICENSE). The bundled ZXing JAR files are distributed under the
+Apache License 2.0, see [bin_lib/NOTICE.md](bin_lib/NOTICE.md).
