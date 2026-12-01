@@ -2,6 +2,9 @@ PHP QR code reader (ZXing)
 ==========================
 
 [![CI](https://github.com/james2001/zxing/actions/workflows/ci.yml/badge.svg?branch=1.x)](https://github.com/james2001/zxing/actions/workflows/ci.yml)
+[![Latest Stable Version](https://img.shields.io/packagist/v/james2001/zxing)](https://packagist.org/packages/james2001/zxing)
+[![Total Downloads](https://img.shields.io/packagist/dt/james2001/zxing)](https://packagist.org/packages/james2001/zxing)
+[![License](https://img.shields.io/packagist/l/james2001/zxing)](LICENSE)
 
 Read QR codes and barcodes from PHP by calling [ZXing](https://github.com/zxing/zxing/),
 the Java barcode reader. The ZXing JAR files are bundled with the package: you only
@@ -12,13 +15,19 @@ Versions
 
 | Version | Branch | PHP          | Bundled ZXing             | Java |
 |---------|--------|--------------|---------------------------|------|
-| 2.x     | `2.x`  | 8.1 or later | 3.5 (core, javase, jcommander) | 8 or later |
+| 2.x     | `2.x`  | 8.1 or later | 3.5.4 (core, javase, jcommander) | 8 or later |
 | 1.x     | `1.x`  | 5.4 to 8.x   | 2.3 (core, javase)        | 6 or later |
 
 Composer picks the right version for your PHP version. This branch is 1.x: it
 only receives bug and security fixes.
 
 For Symfony, see [james2001/zxing-bundle](https://github.com/james2001/zxingbundle).
+
+Security
+--------
+
+Versions before 1.1.1 let a crafted image path run shell commands
+([GHSA-9wpj-79hw-46mx](https://github.com/james2001/zxing/security/advisories/GHSA-9wpj-79hw-46mx)). Update with `composer update james2001/zxing`.
 
 Installation
 ------------
